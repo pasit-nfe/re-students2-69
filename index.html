@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบตรวจสอบเลขบัตรประชาชนและรหัสนักศึกษา</title>
+  <!-- Bootstrap 5 & Font Awesome & Google Fonts (Sarabun) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    body {
+      font-family: 'Sarabun', sans-serif;
+      background-color: #f0f4f8;
+      color: #1e293b;
+    }
+    .header-card {
+      background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+      color: white;
+      border-radius: 16px;
+      padding: 2rem 1.5rem;
+      box-shadow: 0 10px 25px rgba(13, 110, 253, 0.2);
+    }
+    .main-card {
+      border: none;
+      border-radius: 16px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+    }
+    .badge-pdpa {
+      background-color: #e0f2fe;
+      color: #0369a1;
+      font-weight: 600;
+    }
+    .admin-bar {
+      background-color: #fff3cd;
+      border-left: 5px solid #ffc107;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container py-4" style="max-width: 960px;">
+  <!-- Header -->
+  <div class="header-card mb-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fa-solid fa-id-card-clip me-2"></i>ระบบตรวจสอบข้อมูลนักศึกษา</h3>
+      <p class="mb-0 opacity-75">ตรวจสอบเลขบัตรประชาชนและรหัสนักศึกษา (คุ้มครองข้อมูลส่วนบุคคลตามหลัก PDPA)</p>
+    </div>
+    <div>
+      <button id="btnShowLogin" class="btn btn-light fw-bold text-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#loginModal">
+        <i class="fa-solid fa-user-shield me-1"></i> สำหรับ Admin
+      </button>
+      <button id="btnLogout" class="btn btn-danger fw-bold shadow-sm d-none" onclick="logoutAdmin()">
+        <i class="fa-solid fa-right-from-bracket me-1"></i> ออกจากระบบ Admin
+      </button>
+    </div>
+  </div>
+
+  <!-- Admin Status Banner -->
+  <div id="adminBanner" class="admin-bar p-3 mb-3 d-none justify-content-between align-items-center">
+    <div>
+      <i class="fa-solid fa-lock-open text-warning me-2"></i>
+      <strong>โหมดผู้ดูแลระบบ (Admin):</strong> สามารถค้นหาแบบเรียลไทม์และดูข้อมูลทั้งหมดโดยไม่ปิดบัง
+    </div>
+    <span id="resultCount" class="badge bg-dark">0 รายการ</span>
+  </div>
+
+  <!-- Search Card -->
+  <div class="card main-card p-4 mb-4">
+    <div id="publicHint" class="mb-2">
+      <span class="badge badge-pdpa mb-2"><i class="fa-solid fa-shield-halved me-1"></i>โหมดบุคคลทั่วไป</span>
+      <p class="small text-muted mb-2">กรอก <strong>เลขบัตรประชาชน 13 หลัก</strong>, <strong>รหัสนักศึกษา</strong> หรือ <strong>ชื่อ-นามสกุล</strong> เพื่อตรวจสอบ (ระบบจะแสดงเลขบัตรบางส่วนเป็น <code>XXX</code> เพื่อความปลอดภัย)</p>
+    </div>
+
+    <div class="input-group input-group-lg">
+      <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-primary"></i></span>
+      <input type="text" id="searchInput" class="form-control" placeholder="พิมพ์เลขบัตร ปชช., รหัสนักศึกษา หรือชื่อ..." autocomplete="off">
+      <button id="btnSearch" class="btn btn-primary px-4 fw-bold" onclick="performSearch()">ค้นหา</button>
+    </div>
+    <div id="realtimeIndicator" class="form-text text-success mt-2 d-none">
+      <i class="fa-solid fa-bolt me-1"></i>เปิดใช้งานการค้นหาแบบเรียลไทม์ (พิมพ์เพื่อกรองรายชื่อได้ทันที)
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div id="loading" class="text-center py-4 d-none">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-muted mt-2 mb-0">กำลังดึงข้อมูล...</p>
+  </div>
+
+  <!-- Results Area -->
+  <div id="resultsArea"></div>
+</div>
+
+<!-- Admin Login Modal -->
+<div class="modal fade" id="loginModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title fw-bold"><i class="fa-solid fa-user-shield me-2"></i>เข้าสู่ระบบผู้ดูแลระบบ (Admin)</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="mb-3">
+          <label class="form-label fw-bold">ชื่อผู้ใช้ (Username)</label>
+          <input type="text" id="adminUser" class="form-control" placeholder="เช่น admin">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold">รหัสผ่าน (Password)</label>
+          <input type="password" id="adminPass" class="form-control" placeholder="กรอกรหัสผ่าน">
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button type="button" class="btn btn-primary fw-bold px-4" onclick="loginAdmin()">เข้าสู่ระบบ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // ====== นำ Web App URL จาก Google Apps Script มาวางที่นี่ ======
+  const API_URL = "https://script.google.com/macros/s/AKfycbxY1cn-CM3ZltGEDe8MKWh1XsF5TX9kMIoZCt427v2tf4oouYGTEztieSPsBf7rI5wD/exec";
+
+  let isAdmin = false;
+  let adminCreds = { user: "", pass: "" };
+  let debounceTimer = null;
+
+  const searchInput = document.getElementById("searchInput");
+
+  // กด Enter เพื่อค้นหา
+  searchInput.addEventListener("keyup", (e) => {
+    if (isAdmin) {
+      // โหมด Admin: ค้นหาแบบเรียลไทม์ (หน่วง 300ms กันยิงถี่เกินไป)
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        performSearch();
+      }, 300);
+    } else if (e.key === "Enter") {
+      performSearch();
+    }
+  });
+
+  // ฟังก์ชันเข้าสู่ระบบ Admin
+  async function loginAdmin() {
+    const user = document.getElementById("adminUser").value.trim();
+    const pass = document.getElementById("adminPass").value.trim();
+    if (!user || !pass) {
+      Swal.fire("แจ้งเตือน", "กรุณากรอกชื่อผู้ใช้และรหัสผ่าน", "warning");
+      return;
+    }
+
+    Swal.fire({ title: "กำลังตรวจสอบ...", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+    try {
+      const url = `${API_URL}?action=login&user=${encodeURIComponent(user)}&pass=${encodeURIComponent(pass)}`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (data.status === "success") {
+        isAdmin = true;
+        adminCreds = { user, pass };
+        bootstrap.Modal.getInstance(document.getElementById("loginModal")).hide();
+
+        document.getElementById("btnShowLogin").classList.add("d-none");
+        document.getElementById("btnLogout").classList.remove("d-none");
+        document.getElementById("adminBanner").classList.remove("d-none");
+        document.getElementById("adminBanner").classList.add("d-flex");
+        document.getElementById("publicHint").classList.add("d-none");
+        document.getElementById("realtimeIndicator").classList.remove("d-none");
+        searchInput.placeholder = "พิมพ์ชื่อ, เลขบัตร, รหัสนักศึกษา หรือ ศกร. เพื่อค้นหาหลายคน...";
+        searchInput.value = "";
+
+        Swal.fire({ icon: "success", title: "เข้าสู่ระบบ Admin สำเร็จ", timer: 1200, showConfirmButton: false });
+        performSearch(); // โหลดรายชื่อเริ่มต้นให้ Admin ทันที
+      } else {
+        Swal.fire("ผิดพลาด", data.message, "error");
+      }
+    } catch (err) {
+      Swal.fire("ข้อผิดพลาด", "ไม่สามารถเชื่อมต่อฐานข้อมูลได้ ตรวจสอบ API_URL", "error");
+    }
+  }
+
+  // ฟังก์ชันออกจากระบบ Admin
+  function logoutAdmin() {
+    isAdmin = false;
+    adminCreds = { user: "", pass: "" };
+    document.getElementById("btnShowLogin").classList.remove("d-none");
+    document.getElementById("btnLogout").classList.add("d-none");
+    document.getElementById("adminBanner").classList.add("d-none");
+    document.getElementById("adminBanner").classList.remove("d-flex");
+    document.getElementById("publicHint").classList.remove("d-none");
+    document.getElementById("realtimeIndicator").classList.add("d-none");
+    searchInput.placeholder = "พิมพ์เลขบัตร ปชช., รหัสนักศึกษา หรือชื่อ...";
+    searchInput.value = "";
+    document.getElementById("resultsArea").innerHTML = "";
+  }
+
+  // ฟังก์ชันค้นหาข้อมูล
+  async function performSearch() {
+    const q = searchInput.value.trim();
+    const loading = document.getElementById("loading");
+    const resultsArea = document.getElementById("resultsArea");
+
+    if (!isAdmin && q.length < 3) {
+      Swal.fire("แจ้งเตือน", "กรุณากรอกข้อมูลอย่างน้อย 3 ตัวอักษรครับ", "info");
+      return;
+    }
+
+    loading.classList.remove("d-none");
+    resultsArea.innerHTML = "";
+
+    let url = "";
+    if (isAdmin) {
+      url = `${API_URL}?action=admin_search&q=${encodeURIComponent(q)}&user=${encodeURIComponent(adminCreds.user)}&pass=${encodeURIComponent(adminCreds.pass)}`;
+    } else {
+      url = `${API_URL}?action=public_search&q=${encodeURIComponent(q)}`;
+    }
+
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      loading.classList.add("d-none");
+
+      if (data.status === "error") {
+        resultsArea.innerHTML = `<div class="alert alert-warning text-center">${data.message}</div>`;
+        return;
+      }
+
+      if (isAdmin) {
+        document.getElementById("resultCount").textContent = `พบ ${data.count} รายการ`;
+      }
+
+      if (!data.results || data.results.length === 0) {
+        resultsArea.innerHTML = `<div class="card main-card p-4 text-center text-muted"><i class="fa-regular fa-face-frown fa-2x mb-2"></i><br>ไม่พบข้อมูลที่ค้นหา</div>`;
+        return;
+      }
+
+      // แสดงผลในรูปแบบตารางที่รองรับมือถือ (Admin เห็นครบ, ผู้ใช้ทั่วไปเห็น XXX)
+      let html = `
+        <div class="card main-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>เลขบัตรประชาชน</th>
+                  <th>รหัสนักศึกษา</th>
+                  <th>ชื่อ-นามสกุล</th>
+                  <th>ระดับ</th>
+                  <th>ศูนย์การเรียนรู้</th>
+                  <th>เบอร์โทร</th>
+                </tr>
+              </thead>
+              <tbody>
+      `;
+
+      data.results.forEach(item => {
+        html += `
+          <tr>
+            <td class="fw-bold ${isAdmin ? 'text-primary' : 'text-secondary'}">${item.id_card || '-'}</td>
+            <td><span class="badge bg-info text-dark">${item.student_id || '-'}</span></td>
+            <td class="fw-semibold">${item.full_name || '-'}</td>
+            <td>${item.level || '-'}</td>
+            <td>${item.center || '-'}</td>
+            <td>${item.phone || '-'}</td>
+          </tr>
+        `;
+      });
+
+      html += `</tbody></table></div></div>`;
+      resultsArea.innerHTML = html;
+
+    } catch (err) {
+      loading.classList.add("d-none");
+      resultsArea.innerHTML = `<div class="alert alert-danger text-center">เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาตรวจสอบ Web App URL</div>`;
+    }
+  }
+</script>
+
+</body>
+</html>
